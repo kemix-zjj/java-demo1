@@ -1,0 +1,29 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: demo
+  datasource:
+    # 数据库必须先准备好：先执行 resources/db/schema.sql，再执行 data.sql
+    # 详细步骤见项目根目录 README.md
+    url: jdbc:mysql://localhost:3306/demo_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root          # 本机 MySQL 用户名
+    password: zljtk011203   # 本机 MySQL 密码
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jackson:
+    # 让 LocalDateTime 默认也按这个格式输出（VO 上还额外用了 @JsonFormat，双保险）
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+
+mybatis:
+  # XML 映射文件位置：resources/mapper/*.xml
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    # 数据库列 created_at → Java 属性 createdAt，自动完成下划线转驼峰
+    map-underscore-to-camel-case: true
+
+logging:
+  level:
+    # 打开 Mapper 包日志，控制台可以看到实际执行的 SQL、参数和返回行数
+    com.example.demo.mapper: debug
