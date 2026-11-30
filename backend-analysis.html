@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>后端代码分析 · 用户管理 CRUD（Spring Boot + MyBatis-Plus）</title>
+<style>
+  :root{
+    --bg:#f5f7fb;
+    --panel:#ffffff;
+    --ink:#151a24;
+    --muted:#5d6675;
+    --line:#e4e8f0;
+    --accent:#4f46e5;
+    --accent-2:#0ea5e9;
+    --accent-soft:#eef0ff;
+    --green:#0f9d58;
+    --amber:#b45309;
+    --red:#dc2626;
+    --code-bg:#0f172a;
+    --code-ink:#dbe4f3;
+    --sidebar:#111827;
+    --radius:14px;
+    --shadow:0 1px 2px rgba(16,24,40,.04), 0 8px 24px -12px rgba(16,24,40,.18);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:15px;line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+  }
+  code,pre,.mono{font-family:"JetBrains Mono","Cascadia Code",Consolas,"SF Mono",Menlo,monospace}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ---------- 布局 ---------- */
+  .sidebar{
+    position:fixed;top:0;left:0;bottom:0;width:260px;background:var(--sidebar);color:#cbd5e1;
+    padding:26px 18px 40px;overflow-y:auto;z-index:20;
+  }
+  .sidebar::-webkit-scrollbar{width:6px}
+  .sidebar::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+  .brand{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+  .brand-logo{
+    width:34px;height:34px;border-radius:10px;flex:none;
+    background:linear-gradient(135deg,#6366f1,#22d3ee);
+    display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;
+  }
+  .brand-title{color:#f8fafc;font-weight:700;font-size:14.5px;line-height:1.3}
+  .brand-sub{font-size:11.5px;color:#7c8aa0;margin:2px 0 22px 44px;letter-spacing:.02em}
+  .nav-label{font-size:11px;letter-spacing:.14em;color:#64748b;margin:18px 10px 6px;font-weight:700}
+  .sidebar nav a{
+    display:flex;align-items:center;gap:10px;color:#b6c2d4;padding:7px 10px;border-radius:8px;
+    font-size:13.5px;text-decoration:none;transition:.15s;
+  }
+  .sidebar nav a .n{font-size:10.5px;color:#64748b;width:18px;flex:none;font-family:Consolas,monospace}
+  .sidebar nav a:hover{background:#1e293b;color:#fff}
+  .sidebar nav a.active{background:linear-gradient(90deg,rgba(99,102,241,.22),rgba(34,211,238,.08));color:#fff;box-shadow:inset 2px 0 0 #818cf8}
+  .sidebar nav a.active .n{color:#a5b4fc}
+  .side-foot{margin-top:26px;padding-top:16px;border-top:1px solid #1f2a3a;font-size:11.5px;color:#64748b;line-height:1.7}
+
+  main{margin-left:260px;padding:44px 48px 80px;max-width:1180px}
+  section{scroll-margin-top:24px;margin-bottom:56px}
+  h1{font-size:34px;line-height:1.25;margin:0 0 12px;letter-spacing:-.02em}
+  h2{font-size:22px;margin:0 0 6px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+  h2 .idx{
+    font-size:12px;font-weight:800;color:var(--accent);background:var(--accent-soft);
+    border-radius:6px;padding:3px 8px;letter-spacing:.04em;font-family:Consolas,monospace;
+  }
+  h3{font-size:16px;margin:28px 0 10px}
+  .lead{color:var(--muted);margin:0 0 22px;max-width:820px}
+  .rule{height:1px;background:var(--line);margin:0 0 20px}
+
+  /* ---------- Hero ---------- */
+  .hero{
+    background:radial-gradient(1200px 400px at 85% -20%,rgba(99,102,241,.18),transparent 60%),
+               radial-gradient(900px 380px at -10% 10%,rgba(14,165,233,.14),transparent 55%),
+               #fff;
+    border:1px solid var(--line);border-radius:20px;padding:34px 36px;box-shadow:var(--shadow);
+  }
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--accent);
+    background:var(--accent-soft);padding:5px 11px;border-radius:999px;letter-spacing:.04em;margin-bottom:14px}
+  .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  .hero p.sub{color:var(--muted);font-size:15.5px;max-width:760px;margin:0 0 20px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:12.5px;color:#334155;background:#f1f4f9;border:1px solid var(--line);
+    padding:4px 10px;border-radius:999px;font-family:Consolas,monospace}
+  .chip b{color:var(--accent);font-weight:700}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:24px}
+  .stat{background:#fbfcfe;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .stat .v{font-size:21px;font-weight:800;letter-spacing:-.01em;font-family:Consolas,monospace}
+  .stat .k{font-size:11.5px;color:var(--muted);letter-spacing:.03em}
+
+  /* ---------- 卡片/通用 ---------- */
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow)}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;letter-spacing:.03em;font-family:Consolas,monospace}
+  .tag.get{background:#e7f6ee;color:#0f7a43}
+  .tag.post{background:#e8f0ff;color:#1d4ed8}
+  .tag.put{background:#fff4e5;color:#a25a00}
+  .tag.del{background:#fdeaea;color:#b91c1c}
+  .tag.biz{background:#f3e8ff;color:#7e22ce}
+
+  /* ---------- 表格 ---------- */
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:640px}
+  th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f8fafd;font-size:12px;letter-spacing:.04em;color:#475569;font-weight:700;white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#fafbff}
+  td code{background:#f1f4f9;border:1px solid #e6eaf2;border-radius:5px;padding:1px 5px;font-size:12px;color:#3730a3;white-space:nowrap}
+  td:first-child b{white-space:nowrap}
+  .ok{color:var(--green);font-weight:700}
+  .warn{color:var(--amber);font-weight:700}
+  .bad{color:var(--red);font-weight:700}
+
+  /* ---------- 代码 ---------- */
+  pre{position:relative;background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:16px 18px;
+    overflow-x:auto;font-size:12.8px;line-height:1.65;margin:12px 0;border:1px solid #1e293b}
+  pre code{white-space:pre}
+  .cmt{color:#7f93b0;font-style:italic}
+  .kw{color:#c792ea}
+  .str{color:#a5e3a0}
+  .ty{color:#7dd3fc}
+  .fn{color:#fbbf24}
+  .num{color:#fca5a5}
+  .copy{
+    position:absolute;top:8px;right:8px;font-size:11px;color:#94a3b8;background:#1e293b;border:1px solid #334155;
+    border-radius:6px;padding:3px 8px;cursor:pointer;opacity:0;transition:.15s;font-family:inherit
+  }
+  pre:hover .copy{opacity:1}
+  .copy:hover{color:#fff;border-color:#475569}
+  .copy.done{color:#4ade80;border-color:#166534}
+
+  /* ---------- 目录树 ---------- */
+  .tree{display:grid;grid-template-columns:1.3fr .7fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+  .tree pre{margin:0;border-radius:0;border:none;min-height:100%;font-size:12px;line-height:1.62}
+  .tree .legend{padding:16px 18px;border-left:1px solid var(--line);background:#fbfcfe}
+  .tree .legend h4{margin:2px 0 10px;font-size:12px;letter-spacing:.08em;color:#64748b}
+  .leg{display:flex;gap:9px;font-size:12.5px;margin-bottom:8px;line-height:1.55}
+  .leg i{width:8px;height:8px;border-radius:2px;flex:none;margin-top:6px}
+  .leg b{font-weight:700}
+  .leg span{color:var(--muted)}
+
+  /* ---------- 流程 ---------- */
+  .flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:18px 0 6px}
+  .flow .step{
+    flex:1 1 0;min-width:90px;background:#fff;border:1px solid var(--line);border-radius:10px;
+    padding:12px 8px;text-align:center;position:relative
+  }
+  .flow .step .k{font-size:10.5px;letter-spacing:.1em;color:#94a3b8;font-weight:700}
+  .flow .step .t{font-size:13px;font-weight:700;margin:3px 0 2px}
+  .flow .step .d{font-size:11.5px;color:var(--muted);line-height:1.45}
+  .flow .arrow{flex:0 0 18px;display:grid;place-items:center;color:#c3ccdb;font-size:14px}
+  .flow-note{font-size:12.5px;color:var(--muted);margin-top:4px}
+
+  /* 分层条 */
+  .layer{
+    display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border:1px solid var(--line);
+    background:#fff;border-radius:12px;margin-bottom:10px
+  }
+  .layer .badge{
+    flex:none;width:96px;font-size:11.5px;font-weight:800;color:#fff;text-align:center;
+    padding:6px 0;border-radius:8px;letter-spacing:.04em
+  }
+  .layer .body{flex:1;min-width:0}
+  .layer .body .path{font-family:Consolas,monospace;font-size:12px;color:#64748b}
+  .layer .body .desc{font-size:13.5px;margin-top:2px}
+  .layer .body .desc b{color:var(--ink)}
+  .b-ctrl{background:#4f46e5}.b-svc{background:#0ea5e9}.b-map{background:#0f9d58}
+  .b-ent{background:#64748b}.b-web{background:#f59e0b}
+
+  /* 步骤列表 */
+  ol.steps{counter-reset:s;list-style:none;padding:0;margin:10px 0 0}
+  ol.steps li{position:relative;padding:10px 14px 10px 46px;border:1px solid var(--line);background:#fff;border-radius:10px;margin-bottom:8px;font-size:13.5px}
+  ol.steps li::before{
+    counter-increment:s;content:counter(s);position:absolute;left:12px;top:10px;width:22px;height:22px;border-radius:50%;
+    background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:11.5px;display:grid;place-items:center;font-family:Consolas,monospace
+  }
+  ol.steps li .where{font-family:Consolas,monospace;font-size:12px;color:#4338ca;background:#f2f3ff;border-radius:5px;padding:1px 6px}
+  ol.steps li .why{color:var(--muted);font-size:12.5px}
+
+  /* 标注块 */
+  .callout{display:flex;gap:12px;border-radius:12px;padding:14px 16px;margin:14px 0;font-size:13.5px;border:1px solid}
+  .callout .ic{flex:none;font-weight:900;font-family:Consolas,monospace}
+  .callout.tip{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
+  .callout.warnc{background:#fffbeb;border-color:#fde68a;color:#92400e}
+  .callout.info{background:#eff6ff;border-color:#bfdbfe;color:#1e40af}
+  .callout .ic{color:inherit}
+
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .kv>div{padding:10px 14px;border-bottom:1px solid var(--line);font-size:13.2px}
+  .kv>div:nth-child(odd){background:#f8fafd;color:#475569;font-weight:600}
+  .kv>div:nth-last-child(-n+2){border-bottom:none}
+
+  footer{margin-left:260px;padding:0 48px 60px;max-width:1180px;color:#94a3b8;font-size:12.5px}
+
+  @media (max-width:1100px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .grid-3{grid-template-columns:1fr}
+    .tree{grid-template-columns:1fr}
+    .tree .legend{border-left:none;border-top:1px solid var(--line)}
+  }
+  @media (max-width:900px){
+    .sidebar{position:static;width:auto;padding:18px}
+    .sidebar nav{display:flex;flex-wrap:wrap;gap:4px}
+    .sidebar nav a{padding:5px 9px}
+    .nav-label,.side-foot{display:none}
+    main,footer{margin-left:0;padding-left:20px;padding-right:20px}
+    .grid-2{grid-template-columns:1fr}
+  }
+  @media print{
+    .sidebar,.copy{display:none}
+    main,footer{margin:0;max-width:none}
+    body{background:#fff}
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-logo">B</div>
+    <div class="brand-title">后端代码分析</div>
+  </div>
+  <div class="brand-sub">User CRUD · Spring Boot 3 + MyBatis-Plus</div>
+
+  <div class="nav-label">OVERVIEW</div>
+  <nav id="nav">
+    <a href="#overview"><span class="n">01</span>一句话看懂</a>
+    <a href="#tree"><span class="n">02</span>目录结构</a>
+    <a href="#layers"><span class="n">03</span>分层职责</a>
+    <a href="#flow"><span class="n">04</span>数据流向</a>
+    <a href="#crud"><span class="n">05</span>CRUD 速查表</a>
+    <a href="#classes"><span class="n">06</span>核心类速查</a>
+    <a href="#api"><span class="n">07</span>接口契约</a>
+    <a href="#config"><span class="n">08</span>配置与数据库</a>
+    <a href="#design"><span class="n">09</span>设计亮点</a>
+    <a href="#notes"><span class="n">10</span>注意点与改进</a>
+    <a href="#start"><span class="n">11</span>上手清单</a>
+  </nav>
+
+  <div class="side-foot">
+    基于 <b style="color:#cbd5e1">backend/</b> 源码逐行分析<br>
+    共 17 个 Java 类 · 0 个 Mapper XML
+  </div>
+</aside>
+
+<main>
+
+  <!-- ================= HERO ================= -->
+  <header class="hero">
+    <span class="eyebrow"><span class="dot"></span>BACKEND ANALYSIS · MYBATIS-PLUS</span>
+    <h1>用户管理 CRUD 后端代码分析</h1>
+    <p class="sub">
+      这是一个专门用来理解「HTTP 请求 → 后端分层 → MyBatis-Plus → MySQL → 响应」整条链路的
+      最小 Spring Boot 项目。已从原生 MyBatis 重构为 MyBatis-Plus：
+      <b>没有 UserMapper.xml</b>，单表 CRUD 由 BaseMapper 生成，分页和字段填充交给插件。
+    </p>
+    <div class="chips">
+      <span class="chip">Java <b>17</b></span>
+      <span class="chip">Spring Boot <b>3.3.5</b></span>
+      <span class="chip">MyBatis-Plus <b>3.5.5</b></span>
+      <span class="chip">MySQL <b>8.x</b></span>
+      <span class="chip">Lombok <b>1.18.38</b></span>
+      <span class="chip">Port <b>8080</b></span>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="v">17</div><div class="k">Java 类</div></div>
+      <div class="stat"><div class="v">5</div><div class="k">REST 接口</div></div>
+      <div class="stat"><div class="v">3</div><div class="k">分层（Controller/Service/Mapper）</div></div>
+      <div class="stat"><div class="v">0</div><div class="k">Mapper XML 文件</div></div>
+    </div>
+  </header>
+
+  <!-- ================= 01 一句话 ================= -->
+  <section id="overview" style="margin-top:44px">
+    <h2><span class="idx">01</span>一句话看懂</h2>
+    <p class="lead">整个后端只有一条主线，所有 CRUD 都是这条线路上换了「起点和终点」。</p>
+
+    <div class="card" style="padding:22px 24px">
+      <p style="margin:0 0 14px;font-size:16px">
+        <b>HTTP 请求</b> → <b>Controller（收参 + 校验 + 包 Result）</b> →
+        <b>Service（业务校验 + 事务 + Wrapper/Page + DTO/Entity/VO 转换）</b> →
+        <b>Mapper（BaseMapper）</b> → <b>MyBatis-Plus 生成 SQL</b> → <b>MySQL</b>，
+        返回时再原路「实体 → VO → Result」包装成 JSON。
+      </p>
+      <div class="flow">
+        <div class="step"><div class="k">CLIENT</div><div class="t">前端 / curl</div><div class="d">JSON 或查询参数</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="k">WEB</div><div class="t">Spring MVC</div><div class="d">Jackson 反序列化<br>@Valid 校验</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="k">LAYER</div><div class="t">Controller</div><div class="d">只做转发<br>包 Result</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="k">LAYER</div><div class="t">Service</div><div class="d">业务规则<br>Wrapper + Page</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="k">LAYER</div><div class="t">Mapper</div><div class="d">extends<br>BaseMapper</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="k">MP</div><div class="t">SQL 生成</div><div class="d">分页插件<br>字段填充</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="k">DB</div><div class="t">MySQL</div><div class="d">user 表</div></div>
+      </div>
+      <div class="flow-note">返回方向：<code style="font-family:Consolas,monospace">User(Entity)</code> → <code style="font-family:Consolas,monospace">UserVO</code> → <code style="font-family:Consolas,monospace">Result&lt;T&gt;</code> → JSON。Entity 不会离开 Service 层。</div>
+    </div>
+
+    <div class="callout info" style="margin-top:18px">
+      <span class="ic">i</span>
+      <div><b>想快速改代码？</b>先记住三件事：加字段改 <code>User</code>（含 MP 注解决定列与填充）/ <code>UserVO</code> / DTO / 表结构；加接口在 Controller + Service 各加一个方法，单表 CRUD 不用动 Mapper；条件查询用 <code>Wrappers.lambdaQuery()</code>，不要手写 SQL。</div>
+    </div>
+  </section>
+
+  <!-- ================= 02 目录结构 ================= -->
+  <section id="tree">
+    <h2><span class="idx">02</span>目录结构</h2>
+    <p class="lead">按「层」分包，而不是按「功能模块」分包。切换到 MyBatis-Plus 后，<code>resources/mapper</code> 目录已经不存在了。</p>
+
+    <div class="tree">
+      <pre><code>backend/
+├── pom.xml                          <span class="cmt"># mybatis-plus-spring-boot3-starter 3.5.5</span>
+└── src/main/
+    ├── java/com/example/demo/
+    │   ├── DemoApplication.java     <span class="cmt"># 启动类 + @MapperScan</span>
+    │   ├── common/
+    │   │   ├── Result.java          <span class="cmt"># 统一响应 code / message / data</span>
+    │   │   ├── PageResult.java      <span class="cmt"># 分页体 list / total / page / size</span>
+    │   │   ├── BusinessException.java
+    │   │   └── GlobalExceptionHandler.java
+    │   ├── config/
+    │   │   ├── CorsConfig.java      <span class="cmt"># 放行 localhost:5173</span>
+    │   │   ├── MybatisPlusConfig.java   <span class="cmt"># 分页插件（必须注册）</span>
+    │   │   └── MyMetaObjectHandler.java <span class="cmt"># 时间字段自动填充</span>
+    │   ├── controller/
+    │   │   └── UserController.java  <span class="cmt"># 5 个接口入口</span>
+    │   ├── service/
+    │   │   ├── UserService.java     <span class="cmt"># 业务接口</span>
+    │   │   └── impl/
+    │   │       └── UserServiceImpl.java
+    │   ├── mapper/
+    │   │   └── UserMapper.java      <span class="cmt"># extends BaseMapper&lt;User&gt;，无实现类</span>
+    │   ├── entity/
+    │   │   └── User.java            <span class="cmt"># ↔ user 表 + MP 注解</span>
+    │   ├── dto/
+    │   │   ├── UserCreateRequest.java
+    │   │   ├── UserUpdateRequest.java
+    │   │   └── UserQueryRequest.java
+    │   └── vo/
+    │       └── UserVO.java          <span class="cmt"># 对前端的输出契约</span>
+    └── resources/
+        ├── application.yml          <span class="cmt"># 数据源 / MyBatis-Plus / 日志</span>
+        └── db/
+            ├── schema.sql           <span class="cmt"># 建库建表（手动执行）</span>
+            └── data.sql             <span class="cmt"># 16 条测试数据（手动执行）</span></code></pre>
+      <div class="legend">
+        <h4>包职责速记</h4>
+        <div class="leg"><i style="background:#4f46e5"></i><div><b>controller</b> <span>— 收参、@Valid、调 Service、包 Result，不写业务</span></div></div>
+        <div class="leg"><i style="background:#0ea5e9"></i><div><b>service</b> <span>— 业务校验、事务、Wrapper/Page、Entity ↔ VO 转换</span></div></div>
+        <div class="leg"><i style="background:#0f9d58"></i><div><b>mapper</b> <span>— 只继承 BaseMapper，单表 CRUD 零 SQL</span></div></div>
+        <div class="leg"><i style="background:#64748b"></i><div><b>entity</b> <span>— 表映射 + @TableName / @TableId / @TableField</span></div></div>
+        <div class="leg"><i style="background:#f59e0b"></i><div><b>dto</b> <span>— 入参对象，带校验注解；不含 id / 时间字段</span></div></div>
+        <div class="leg"><i style="background:#a855f7"></i><div><b>vo</b> <span>— 出参对象，定义对前端的字段契约</span></div></div>
+        <div class="leg"><i style="background:#0f172a"></i><div><b>common</b> <span>— Result / PageResult / 业务异常 / 全局异常处理</span></div></div>
+        <div class="leg"><i style="background:#14b8a6"></i><div><b>config</b> <span>— 跨域、分页插件、时间自动填充</span></div></div>
+
+        <h4 style="margin:18px 0 10px">命名约定（看名字就知道是哪一层）</h4>
+        <div class="leg"><i style="background:#cbd5e1"></i><div><b>XxxRequest</b> <span>— DTO，前端传进来的入参</span></div></div>
+        <div class="leg"><i style="background:#cbd5e1"></i><div><b>XxxVO</b> <span>— 返回给前端的出参</span></div></div>
+        <div class="leg"><i style="background:#cbd5e1"></i><div><b>Xxx</b> <span>— Entity，和数据库表同名</span></div></div>
+        <div class="leg"><i style="background:#cbd5e1"></i><div><b>XxxMapper</b> <span>— 继承 BaseMapper，方法名即 MP 内置能力</span></div></div>
+
+        <div class="callout tip" style="margin:14px 0 0;padding:10px 12px;font-size:12.5px">
+          <span class="ic">✓</span>
+          <div>没有 <code>UserMapper.xml</code> 不是漏了：BaseMapper 已经覆盖单表增删改查。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 03 分层职责 ================= -->
+  <section id="layers">
+    <h2><span class="idx">03</span>分层职责与依赖方向</h2>
+    <p class="lead">依赖是单向的：Controller → Service 接口 → Mapper。下层永远不知道上层的存在。</p>
+
+    <div class="layer">
+      <div class="badge b-ctrl">Controller</div>
+      <div class="body">
+        <div class="path">controller/UserController.java</div>
+        <div class="desc"><b>接参 → @Valid 触发校验 → 调 Service → Result.success(...)</b>。没有 if/else 业务判断，没有 Mapper、没有 Entity、没有 SQL。一类对应一组 REST 路由。</div>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="badge b-svc">Service</div>
+      <div class="body">
+        <div class="path">service/UserService.java + service/impl/UserServiceImpl.java</div>
+        <div class="desc"><b>项目里唯一允许写业务的地方</b>：用户名唯一性校验、存在性校验、拼 <code>LambdaQueryWrapper</code>、构造 <code>Page</code>、DTO→Entity→VO 转换、<code>@Transactional</code> 事务边界。</div>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="badge b-map">Mapper</div>
+      <div class="body">
+        <div class="path">mapper/UserMapper.java · extends BaseMapper&lt;User&gt;</div>
+        <div class="desc"><b>只负责数据访问，不写 SQL</b>。<code>insert / selectById / selectPage / selectCount / updateById / deleteById</code> 全部由 BaseMapper 提供；复杂查询才需要补 <code>@Select</code> 或 XML。</div>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="badge b-ent">Entity</div>
+      <div class="body">
+        <div class="path">entity/User.java</div>
+        <div class="desc"><b>数据库行的 Java 镜像</b>。额外用 <code>@TableName("`user`")</code> 指定表名、<code>@TableId(AUTO)</code> 指定自增主键、<code>@TableField(fill)</code> 声明自动填充。只在 Mapper ↔ Service 之间出现。</div>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="badge b-web">DTO / VO</div>
+      <div class="body">
+        <div class="path">dto/*Request.java · vo/UserVO.java</div>
+        <div class="desc"><b>DTO = 入参契约</b>（带 @NotBlank/@Email/@Min 校验）；<b>VO = 出参契约</b>（带 @JsonFormat 时间格式）。前端永远只接触这两个。</div>
+      </div>
+    </div>
+
+    <h3>依赖方向</h3>
+    <pre><code>UserController ──依赖──▶ UserService（接口）◀──实现── UserServiceImpl ──依赖──▶ UserMapper（extends BaseMapper）
+                                                                                  │
+                                                                   MyBatis-Plus 生成 SQL
+                                                                                  ▼
+                                                                        MybatisPlusInterceptor
+                                                                        （分页 / 自动填充）
+                                                                                  ▼
+                                                                               MySQL</code></pre>
+
+    <div class="callout tip">
+      <span class="ic">✓</span>
+      <div><b>分页插件和字段填充属于「横切能力」</b>：它们不写在任何一层业务代码里，而是由 MP 在 SQL 执行前后统一拦截。Service 只负责传 <code>Page</code> 和实体，保持业务代码干净。</div>
+    </div>
+  </section>
+
+  <!-- ================= 04 数据流向 ================= -->
+  <section id="flow">
+    <h2><span class="idx">04</span>数据流向详解</h2>
+    <p class="lead">五个接口的骨架完全一样，区别只在 Service 里的业务步骤和传给 MP 的参数。先吃透「新增」，其他就是替换中间两三步。</p>
+
+    <h3>4.1 通用骨架（以分页查询为例）</h3>
+    <ol class="steps">
+      <li><span class="where">GET /api/users?page=1&amp;size=10</span>　浏览器 / axios 发出请求，Vite 代理转到 8080。</li>
+      <li><span class="where">DispatcherServlet</span>　按路径匹配到 <code>UserController#page</code>，查询参数自动绑定到 <code>UserQueryRequest</code>。</li>
+      <li><span class="where">@Valid</span>　校验 page ≥ 1、size ≤ 100，失败抛 <code>BindException</code>，由 GlobalExceptionHandler 返回 code=400。</li>
+      <li><span class="where">UserServiceImpl#page</span>　补默认值 → <code>new Page&lt;&gt;(page, size)</code> → <code>lambdaQuery().orderByDesc(User::getId)</code>。</li>
+      <li><span class="where">userMapper.selectPage</span>　分页插件拦截：先执行 <code>SELECT COUNT(*) AS total</code>，再把原 SQL 改写成 <code>LIMIT ?</code>，总数塞进 <code>page.getTotal()</code>。</li>
+      <li><span class="where">Result.success</span>　Entity 列表逐条转 VO，装进 <code>PageResult</code>，Controller 包一层 <code>Result&lt;PageResult&lt;UserVO&gt;&gt;</code>，Jackson 序列化成 JSON。</li>
+    </ol>
+
+    <h3>4.2 新增（最完整的一条链路，建议按这个顺序读源码）</h3>
+    <ol class="steps">
+      <li><span class="where">POST /api/users</span>　JSON body：<code>{"username":"lisi","email":"lisi@example.com","age":20}</code></li>
+      <li><span class="where">Jackson</span>　反序列化成 <code>UserCreateRequest</code>（只有 3 个字段，没有 id / 时间）。</li>
+      <li><span class="where">UserController#create</span>　<code>@Valid @RequestBody</code> 触发 DTO 上的校验注解。 <span class="why">— 这里不做任何业务判断。</span></li>
+      <li><span class="where">UserServiceImpl#create</span>　<code>username.trim()</code>。</li>
+      <li><span class="where">selectCount</span>　<code>Wrappers.&lt;User&gt;lambdaQuery().eq(User::getUsername, username)</code> 查重，&gt; 0 就抛 <code>BusinessException(1001, "用户名已存在")</code>。</li>
+      <li><span class="where">DTO → Entity</span>　new User，搬 username / email / age。 <span class="why">— 不设置时间，交给自动填充。</span></li>
+      <li><span class="where">MyMetaObjectHandler#insertFill</span>　insert 执行前回调，把 <code>createdAt</code> / <code>updatedAt</code> 填进实体。</li>
+      <li><span class="where">userMapper.insert(user)</span>　BaseMapper 生成 INSERT，<code>@TableId(type = AUTO)</code> 把自增 id 回填到 <code>user.id</code>。</li>
+      <li><span class="where">toVO(user)</span>　此时 id、createdAt、updatedAt 都有值，转成 VO 返回。</li>
+    </ol>
+
+    <div class="callout info">
+      <span class="ic">i</span>
+      <div><b>insert 之后为什么能拿到 id 和时间？</b> id 由 <code>@TableId(type = IdType.AUTO)</code> 回填；时间由 <code>@TableField(fill = ...)</code> + <code>MyMetaObjectHandler</code> 在 SQL 执行前写进同一个实体对象，所以 Service 不用再查一次。</div>
+    </div>
+
+    <h3>4.3 更新 / 删除：条件都交给 MP</h3>
+    <div class="grid-2">
+      <div class="card">
+        <div class="mono small" style="color:#4338ca;font-weight:700;margin-bottom:8px">PUT /api/users/{id}</div>
+        <ol class="steps" style="margin:0">
+          <li><code>selectById(id)</code> 确认存在，否则 404</li>
+          <li><code>selectCount(...eq(username).ne(id))</code> 排除自己查重</li>
+          <li>组装 User（只填 id + 三个业务字段）</li>
+          <li><code>updateById</code>；<code>updatedAt</code> 自动填充，返回行数 0 视为并发删除</li>
+        </ol>
+      </div>
+      <div class="card">
+        <div class="mono small" style="color:#4338ca;font-weight:700;margin-bottom:8px">DELETE /api/users/{id}</div>
+        <ol class="steps" style="margin:0">
+          <li><code>deleteById(id)</code> 一条 SQL 搞定</li>
+          <li>返回 0 行 → 抛 404（数据本来就不存在）</li>
+          <li>返回 1 行 → <code>Result.success()</code>，data 为 null</li>
+          <li>不再需要「先查再删」，少一次查询</li>
+        </ol>
+      </div>
+    </div>
+
+    <h3>4.4 分页插件实际生成的两条 SQL</h3>
+    <pre><code><span class="cmt">-- 第 1 条：count（由 PaginationInnerInterceptor 自动追加）</span>
+SELECT COUNT(*) AS total FROM `user`;
+
+<span class="cmt">-- 第 2 条：原查询 + 自动改写的 LIMIT（size 作为参数传入）</span>
+SELECT id,username,email,age,created_at,updated_at
+FROM `user`
+ORDER BY id DESC
+LIMIT ?;</code></pre>
+    <p class="small muted" style="margin:0">Service 里只需要 <code>new Page&lt;&gt;(page, size)</code> 和 <code>selectPage</code>，offset、count、LIMIT 全部由插件处理。控制台日志前缀是 <code>UserMapper.selectList_mpCount</code>（count）和 <code>UserMapper.selectList</code>（列表）。</p>
+
+    <div class="callout warnc">
+      <span class="ic">!</span>
+      <div><b>版本坑：</b>本项目锁定 MyBatis-Plus <b>3.5.5</b>，分页插件自带。如果升级到 <b>3.5.9+</b>，分页依赖被拆到独立模块，必须额外引入 <code>mybatis-plus-jsqlparser</code>，否则启动或分页会报类找不到。</div>
+    </div>
+  </section>
+
+  <!-- ================= 05 CRUD 速查表 ================= -->
+  <section id="crud">
+    <h2><span class="idx">05</span>CRUD 速查表</h2>
+    <p class="lead">这一张表就是整个后端的「地图」。改任何功能前，先在表里定位到对应的 4 个位置。</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>操作</th>
+            <th>HTTP</th>
+            <th>Controller</th>
+            <th>Service</th>
+            <th>MP 数据访问</th>
+            <th>生成的 SQL 要点</th>
+            <th>返回 data</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>列表</b></td>
+            <td><span class="tag get">GET</span> <code>/api/users</code><br><span class="muted small">?page=1&amp;size=10</span></td>
+            <td><code>page</code></td>
+            <td><code>page</code></td>
+            <td><code>selectPage(Page, Wrapper)</code></td>
+            <td><code>COUNT(*)</code> + <code>ORDER BY id DESC LIMIT ?</code></td>
+            <td><code>PageResult&lt;UserVO&gt;</code></td>
+          </tr>
+          <tr>
+            <td><b>详情</b></td>
+            <td><span class="tag get">GET</span> <code>/api/users/{id}</code></td>
+            <td><code>getById</code></td>
+            <td><code>getById</code></td>
+            <td><code>selectById</code></td>
+            <td><code>WHERE id = ?</code></td>
+            <td><code>UserVO</code></td>
+          </tr>
+          <tr>
+            <td><b>新增</b></td>
+            <td><span class="tag post">POST</span> <code>/api/users</code></td>
+            <td><code>create</code></td>
+            <td><code>create</code> <span class="tag biz">事务</span></td>
+            <td><code>selectCount</code> + <code>insert</code></td>
+            <td><code>INSERT ...</code>（时间自动填充）</td>
+            <td><code>UserVO</code>（含新 id）</td>
+          </tr>
+          <tr>
+            <td><b>更新</b></td>
+            <td><span class="tag put">PUT</span> <code>/api/users/{id}</code></td>
+            <td><code>update</code></td>
+            <td><code>update</code> <span class="tag biz">事务</span></td>
+            <td><code>selectById</code><br><code>selectCount</code><br><code>updateById</code></td>
+            <td><code>UPDATE ... SET ... WHERE id = ?</code></td>
+            <td><code>null</code></td>
+          </tr>
+          <tr>
+            <td><b>删除</b></td>
+            <td><span class="tag del">DELETE</span> <code>/api/users/{id}</code></td>
+            <td><code>delete</code></td>
+            <td><code>delete</code> <span class="tag biz">事务</span></td>
+            <td><code>deleteById</code></td>
+            <td><code>DELETE ... WHERE id = ?</code></td>
+            <td><code>null</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout warnc" style="margin-top:16px">
+      <span class="ic">!</span>
+      <div><b>改代码的固定动作：</b>加一个字段 = 改 <code>User</code>（Entity）+ <code>UserVO</code> + DTO（如果前端能传）+ <code>schema.sql</code>。单表查询不再需要改 SQL；只有多表/复杂统计才需要动 XML 或 <code>@Select</code>。</div>
+    </div>
+
+    <h3>BaseMapper 内置方法 ↔ Service 用法</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>BaseMapper 方法</th><th>说明</th><th>本项目调用位置</th></tr></thead>
+        <tbody>
+          <tr><td><code>insert(T)</code></td><td>插入一行，自增主键回填到实体</td><td><code>create</code></td></tr>
+          <tr><td><code>selectById(Serializable)</code></td><td>按主键查询，查不到返回 null</td><td><code>getById</code> / <code>update</code></td></tr>
+          <tr><td><code>selectPage(IPage, Wrapper)</code></td><td>分页查询，COUNT + LIMIT 由插件完成</td><td><code>page</code></td></tr>
+          <tr><td><code>selectCount(Wrapper)</code></td><td>条件计数，返回 Long</td><td><code>usernameExists</code></td></tr>
+          <tr><td><code>updateById(T)</code></td><td>按主键更新非 null 字段</td><td><code>update</code></td></tr>
+          <tr><td><code>deleteById(Serializable)</code></td><td>按主键删除，返回受影响行数</td><td><code>delete</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>原生 MyBatis → MyBatis-Plus 对照</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th style="width:44%">重构前（原生 MyBatis）</th><th>重构后（MyBatis-Plus）</th></tr></thead>
+        <tbody>
+          <tr><td>UserMapper.xml 手写 <code>&lt;insert&gt;</code> / <code>&lt;update&gt;</code> / <code>&lt;delete&gt;</code></td><td><code>insert</code> / <code>updateById</code> / <code>deleteById</code></td></tr>
+          <tr><td>手写 <code>SELECT ... WHERE id = #{id}</code></td><td><code>selectById(id)</code></td></tr>
+          <tr><td>手写 <code>COUNT(*)</code> + <code>LIMIT offset, size</code></td><td><code>new Page&lt;&gt;(page, size)</code> + 分页插件</td></tr>
+          <tr><td>动态 SQL <code>&lt;if test="excludeId != null"&gt;</code></td><td><code>.ne(excludeId != null, User::getId, excludeId)</code></td></tr>
+          <tr><td>Service 里手写 <code>setCreatedAt(now())</code></td><td><code>@TableField(fill = ...)</code> + <code>MyMetaObjectHandler</code></td></tr>
+          <tr><td><code>@Param</code> + 手写用户名查重 SQL</td><td><code>selectCount(Wrappers.&lt;User&gt;lambdaQuery().eq(...))</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= 06 核心类 ================= -->
+  <section id="classes">
+    <h2><span class="idx">06</span>核心类逐个速查</h2>
+    <p class="lead">按「读源码的顺序」排列：入口 → 契约 → 业务 → 数据 → 兜底。</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th style="width:250px">文件</th><th>角色</th><th>你必须记住的点</th></tr></thead>
+        <tbody>
+          <tr><td><code>DemoApplication</code></td><td>启动类</td><td><code>@MapperScan("com.example.demo.mapper")</code> 为 Mapper 接口生成代理，所以接口不需要实现类。</td></tr>
+          <tr><td><code>controller/UserController</code></td><td>HTTP 入口</td><td>类上 <code>@RequestMapping("/api/users")</code>；每个方法一行代码：<code>Result.success(service.xxx())</code>。</td></tr>
+          <tr><td><code>dto/UserCreateRequest</code></td><td>新增入参</td><td>只有 username / email / age；没有 id 和时间字段，防止前端伪造。</td></tr>
+          <tr><td><code>dto/UserUpdateRequest</code></td><td>更新入参</td><td>和新增字段一致（全量更新）；id 只从 URL 路径取，避免和 body 冲突。</td></tr>
+          <tr><td><code>dto/UserQueryRequest</code></td><td>分页入参</td><td><code>page</code> 默认 1，<code>size</code> 默认 10，上限 100。</td></tr>
+          <tr><td><code>service/UserService</code></td><td>业务接口</td><td>5 个方法，入参出参全是 DTO/VO，看不到 Entity。</td></tr>
+          <tr><td><code>service/impl/UserServiceImpl</code></td><td>业务实现</td><td>校验、事务、Wrapper/Page、转换都在这；写操作都标了 <code>@Transactional(rollbackFor = Exception.class)</code>。</td></tr>
+          <tr><td><code>mapper/UserMapper</code></td><td>数据访问</td><td><code>extends BaseMapper&lt;User&gt;</code>，7 个常用单表方法开箱即用，不需要 XML。</td></tr>
+          <tr><td><code>entity/User</code></td><td>表映射</td><td><code>@TableName("`user`")</code>、<code>@TableId(AUTO)</code>、<code>@TableField(fill)</code>；时间字段自动填充。</td></tr>
+          <tr><td><code>config/MybatisPlusConfig</code></td><td>分页插件</td><td>注册 <code>PaginationInnerInterceptor(DbType.MYSQL)</code>，不注册分页就失效。</td></tr>
+          <tr><td><code>config/MyMetaObjectHandler</code></td><td>自动填充</td><td>insert 填 createdAt + updatedAt，update 只填 updatedAt。</td></tr>
+          <tr><td><code>vo/UserVO</code></td><td>出参契约</td><td>时间字段加 <code>@JsonFormat("yyyy-MM-dd HH:mm:ss")</code>，前端表格直接展示。</td></tr>
+          <tr><td><code>common/Result</code></td><td>统一响应</td><td><code>code / message / data</code>；<code>code == 0</code> 才算成功。</td></tr>
+          <tr><td><code>common/PageResult</code></td><td>分页响应</td><td><code>list / total / page / size</code>，嵌在 Result.data 里。</td></tr>
+          <tr><td><code>common/BusinessException</code></td><td>业务异常</td><td>携带 code：404 不存在、1001 业务校验失败。</td></tr>
+          <tr><td><code>common/GlobalExceptionHandler</code></td><td>全局兜底</td><td><code>@RestControllerAdvice</code>；所有异常都转成 Result，HTTP 状态码仍为 200。</td></tr>
+          <tr><td><code>config/CorsConfig</code></td><td>跨域</td><td>放行 <code>localhost:5173</code>；开发时走 Vite 代理其实用不到。</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>关键代码片段</h3>
+    <div class="grid-2">
+      <div>
+        <p class="small" style="margin:0 0 2px"><b>① Controller：薄到只剩一行</b></p>
+        <pre><code><span class="kw">@PostMapping</span>
+<span class="kw">public</span> Result&lt;UserVO&gt; create(
+        <span class="kw">@Valid @RequestBody</span> UserCreateRequest request) {
+    <span class="kw">return</span> Result.success(userService.create(request));
+}</code></pre>
+      </div>
+      <div>
+        <p class="small" style="margin:0 0 2px"><b>② Service：查重 + insert（无 SQL）</b></p>
+        <pre><code><span class="kw">if</span> (usernameExists(username, <span class="kw">null</span>)) {
+    <span class="kw">throw new</span> BusinessException(<span class="num">1001</span>, <span class="str">"用户名已存在："</span> + username);
+}
+User user = <span class="kw">new</span> User();
+user.setUsername(username);
+<span class="cmt">// ...</span>
+userMapper.insert(user);   <span class="cmt">// 时间由 Handler 填充</span>
+<span class="kw">return</span> toVO(user);         <span class="cmt">// Entity 到此为止</span></code></pre>
+      </div>
+    </div>
+
+    <p class="small" style="margin:18px 0 2px"><b>③ Entity：三个注解决定表名、主键、自动填充</b></p>
+    <pre><code><span class="kw">@Data</span>
+<span class="kw">@TableName</span>(<span class="str">"`user`"</span>)
+<span class="kw">public class</span> User {
+    <span class="kw">@TableId</span>(type = IdType.AUTO)
+    <span class="kw">private</span> Long id;
+    <span class="cmt">// ...</span>
+    <span class="kw">@TableField</span>(fill = FieldFill.INSERT)
+    <span class="kw">private</span> LocalDateTime createdAt;
+    <span class="kw">@TableField</span>(fill = FieldFill.INSERT_UPDATE)
+    <span class="kw">private</span> LocalDateTime updatedAt;
+}</code></pre>
+
+    <p class="small" style="margin:18px 0 2px"><b>④ LambdaQueryWrapper：条件即代码，字段名编译期校验</b></p>
+    <pre><code>Long count = userMapper.selectCount(
+        Wrappers.&lt;User&gt;lambdaQuery()
+                .eq(User::getUsername, username)
+                .ne(excludeId != <span class="kw">null</span>, User::getId, excludeId)
+);
+<span class="cmt">// SQL: SELECT COUNT(*) FROM `user` WHERE username = ? [AND id <> ?]</span></code></pre>
+
+    <p class="small" style="margin:18px 0 2px"><b>⑤ 分页插件 + 自动填充处理器</b></p>
+    <div>
+      <pre><code><span class="kw">@Bean</span>
+<span class="kw">public</span> MybatisPlusInterceptor interceptor() {
+    MybatisPlusInterceptor i = <span class="kw">new</span> MybatisPlusInterceptor();
+    i.addInnerInterceptor(
+        <span class="kw">new</span> PaginationInnerInterceptor(DbType.MYSQL));
+    <span class="kw">return</span> i;
+}</code></pre>
+      <pre><code><span class="kw">public void</span> insertFill(MetaObject metaObject) {
+    LocalDateTime now = LocalDateTime.now();
+    strictInsertFill(metaObject, <span class="str">"createdAt"</span>, LocalDateTime.class, now);
+    strictInsertFill(metaObject, <span class="str">"updatedAt"</span>, LocalDateTime.class, now);
+}
+<span class="kw">public void</span> updateFill(MetaObject metaObject) {
+    strictUpdateFill(metaObject, <span class="str">"updatedAt"</span>, LocalDateTime.class, LocalDateTime.now());
+}</code></pre>
+    </div>
+  </section>
+
+  <!-- ================= 07 接口契约 ================= -->
+  <section id="api">
+    <h2><span class="idx">07</span>接口契约与响应</h2>
+    <p class="lead">所有接口统一前缀 <code>/api/users</code>，统一外壳 <code>{ code, message, data }</code>，HTTP 状态码恒为 200，成败只看 body 里的 code。</p>
+
+    <div class="callout tip">
+      <span class="ic">✓</span>
+      <div><b>契约没有变：</b>切换到 MyBatis-Plus 只改了后端数据访问实现，请求路径、入参、返回结构、错误码全部保持原样，<b>前端一行代码都不用改</b>。</div>
+    </div>
+
+    <div class="tbl-wrap" style="margin-top:14px">
+      <table>
+        <thead><tr><th>方法</th><th>路径</th><th>入参</th><th>成功返回</th><th>典型失败</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag get">GET</span></td><td><code>/api/users</code></td><td>query: page, size</td><td>PageResult&lt;UserVO&gt;</td><td>400 参数越界</td></tr>
+          <tr><td><span class="tag get">GET</span></td><td><code>/api/users/{id}</code></td><td>path: id</td><td>UserVO</td><td>404 不存在 / 400 类型错误</td></tr>
+          <tr><td><span class="tag post">POST</span></td><td><code>/api/users</code></td><td>body: username, email, age</td><td>UserVO（含新 id）</td><td>400 校验失败 / 1001 重名</td></tr>
+          <tr><td><span class="tag put">PUT</span></td><td><code>/api/users/{id}</code></td><td>path + body（三个字段全必填）</td><td>null</td><td>404 不存在 / 1001 重名</td></tr>
+          <tr><td><span class="tag del">DELETE</span></td><td><code>/api/users/{id}</code></td><td>path: id</td><td>null</td><td>404 不存在</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>错误码约定</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>code</th><th>含义</th><th>谁产生的</th></tr></thead>
+        <tbody>
+          <tr><td class="ok">0</td><td>成功</td><td><code>Result.success(...)</code></td></tr>
+          <tr><td class="warn">400</td><td>参数缺失、格式错误、类型不匹配、请求体不是合法 JSON</td><td><code>GlobalExceptionHandler</code> 的多个 handler</td></tr>
+          <tr><td class="warn">404</td><td>数据不存在（查询 / 更新 / 删除）</td><td><code>BusinessException(404, ...)</code></td></tr>
+          <tr><td class="warn">1001</td><td>业务校验失败（用户名已存在）</td><td><code>BusinessException</code> 或唯一键冲突兜底</td></tr>
+          <tr><td class="bad">500</td><td>未预料的系统异常</td><td><code>handleException</code> 兜底</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-2" style="margin-top:18px">
+      <div>
+        <p class="small" style="margin:0 0 2px"><b>成功（分页）</b></p>
+        <pre><code>{
+  <span class="str">"code"</span>: <span class="num">0</span>,
+  <span class="str">"message"</span>: <span class="str">"success"</span>,
+  <span class="str">"data"</span>: {
+    <span class="str">"list"</span>: [
+      {
+        <span class="str">"id"</span>: <span class="num">16</span>,
+        <span class="str">"username"</span>: <span class="str">"chuba"</span>,
+        <span class="str">"email"</span>: <span class="str">"chuba@example.com"</span>,
+        <span class="str">"age"</span>: <span class="num">38</span>,
+        <span class="str">"createdAt"</span>: <span class="str">"2026-11-27 10:00:00"</span>,
+        <span class="str">"updatedAt"</span>: <span class="str">"2026-11-27 10:00:00"</span>
+      }
+    ],
+    <span class="str">"total"</span>: <span class="num">16</span>,
+    <span class="str">"page"</span>: <span class="num">1</span>,
+    <span class="str">"size"</span>: <span class="num">10</span>
+  }
+}</code></pre>
+      </div>
+      <div>
+        <p class="small" style="margin:0 0 2px"><b>失败（重名 / 校验）</b></p>
+        <pre><code><span class="cmt">// 重名：Service 主动抛，或唯一索引兜底</span>
+{
+  <span class="str">"code"</span>: <span class="num">1001</span>,
+  <span class="str">"message"</span>: <span class="str">"用户名已存在：zhangsan"</span>,
+  <span class="str">"data"</span>: <span class="kw">null</span>
+}
+
+<span class="cmt">// 参数校验：多个字段错误用「；」拼接</span>
+{
+  <span class="str">"code"</span>: <span class="num">400</span>,
+  <span class="str">"message"</span>: <span class="str">"用户名不能为空；邮箱格式不正确"</span>,
+  <span class="str">"data"</span>: <span class="kw">null</span>
+}</code></pre>
+        <p class="small muted" style="margin:0">前端 <code>request.js</code> 的拦截器只判断 <code>code === 0</code>，非 0 直接 alert(message)。</p>
+      </div>
+    </div>
+
+    <h3>curl 速查（Windows 用 curl.exe）</h3>
+    <pre><code><span class="cmt"># 列表</span>
+curl.exe "http://localhost:8080/api/users?page=1&amp;size=10"
+
+<span class="cmt"># 详情</span>
+curl.exe "http://localhost:8080/api/users/1"
+
+<span class="cmt"># 新增</span>
+curl.exe -X POST "http://localhost:8080/api/users" -H "Content-Type: application/json" ^
+  -d "{\"username\":\"testuser\",\"email\":\"test@example.com\",\"age\":20}"
+
+<span class="cmt"># 更新</span>
+curl.exe -X PUT "http://localhost:8080/api/users/1" -H "Content-Type: application/json" ^
+  -d "{\"username\":\"zhangsan\",\"email\":\"new@example.com\",\"age\":30}"
+
+<span class="cmt"># 删除</span>
+curl.exe -X DELETE "http://localhost:8080/api/users/1"</code></pre>
+  </section>
+
+  <!-- ================= 08 配置与数据库 ================= -->
+  <section id="config">
+    <h2><span class="idx">08</span>配置与数据库</h2>
+    <p class="lead">后端能不能跑起来，80% 取决于 <code>application.yml</code> 里的数据库连接；分页能不能生效，则取决于 <code>MybatisPlusConfig</code>。</p>
+
+    <div class="kv">
+      <div>server.port</div><div><code>8080</code>（前端 Vite 的代理 target 指向这里）</div>
+      <div>datasource.url</div><div><code>jdbc:mysql://localhost:3306/demo_db?...serverTimezone=Asia/Shanghai</code></div>
+      <div>datasource.username / password</div><div>当前写死为 <code>root / zljtk011203</code> <span class="warn">（见第 10 节，建议改环境变量）</span></div>
+      <div>spring.jackson</div><div>全局时间格式 <code>yyyy-MM-dd HH:mm:ss</code> + 时区 Asia/Shanghai</div>
+      <div>mybatis-plus.configuration</div><div><code>map-underscore-to-camel-case: true</code>，<code>created_at → createdAt</code></div>
+      <div>mybatis-plus.global-config</div><div><code>banner: false</code>；<code>db-config.id-type: auto</code> 对应自增主键</div>
+      <div>mapper-locations</div><div><span class="bad">已移除</span>：没有 XML 文件，BaseMapper 的 SQL 由 MP 生成</div>
+      <div>logging.level</div><div><code>com.example.demo.mapper: debug</code>，控制台打印真实 SQL</div>
+    </div>
+
+    <h3>MyBatis-Plus 配置（application.yml 片段）</h3>
+    <pre><code>mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: <span class="kw">true</span>
+  global-config:
+    banner: <span class="kw">false</span>
+    db-config:
+      id-type: auto      <span class="cmt"># 与 schema.sql 的 AUTO_INCREMENT 对应</span></code></pre>
+
+    <h3>表结构（schema.sql）</h3>
+    <pre><code><span class="kw">CREATE TABLE</span> `user` (
+  `id`         BIGINT       <span class="kw">NOT NULL AUTO_INCREMENT</span>,
+  `username`   VARCHAR(<span class="num">50</span>)  <span class="kw">NOT NULL</span>,
+  `email`      VARCHAR(<span class="num">100</span>) <span class="kw">NOT NULL</span>,
+  `age`        INT          <span class="kw">NULL</span>,
+  `created_at` DATETIME     <span class="kw">NOT NULL DEFAULT</span> CURRENT_TIMESTAMP,
+  `updated_at` DATETIME     <span class="kw">NOT NULL DEFAULT</span> CURRENT_TIMESTAMP
+                            <span class="kw">ON UPDATE</span> CURRENT_TIMESTAMP,
+  <span class="kw">PRIMARY KEY</span> (`id`),
+  <span class="kw">UNIQUE KEY</span> `uk_username` (`username`)   <span class="cmt">-- 并发重名的最后一道防线</span>
+) <span class="kw">ENGINE</span>=InnoDB <span class="kw">DEFAULT CHARSET</span>=utf8mb4;</code></pre>
+
+    <div class="callout warnc">
+      <span class="ic">!</span>
+      <div><code>schema.sql</code> 和 <code>data.sql</code> 放在 <code>resources/db/</code> 下，<b>Spring Boot 不会自动执行</b>（自动执行只认 classpath 根目录的 <code>schema.sql</code>/<code>data.sql</code>）。必须手动跑一次，顺序不能反。</div>
+    </div>
+
+    <pre><code>mysql -uroot -p &lt; backend/src/main/resources/db/schema.sql
+mysql -uroot -p &lt; backend/src/main/resources/db/data.sql   <span class="cmt"># 16 条，INSERT IGNORE 可重复执行</span></code></pre>
+  </section>
+
+  <!-- ================= 09 设计亮点 ================= -->
+  <section id="design">
+    <h2><span class="idx">09</span>设计亮点（值得照搬的部分）</h2>
+    <p class="lead">代码量不大，但几个「小项目也值得保留」的工程习惯做得很到位，切换到 MyBatis-Plus 后更明显。</p>
+
+    <div class="grid-3">
+      <div class="card">
+        <span class="tag biz">数据访问</span>
+        <h3 style="margin:8px 0 4px;font-size:15px">单表 CRUD 零 SQL</h3>
+        <p class="small muted" style="margin:0"><code>BaseMapper&lt;User&gt;</code> 直接提供 insert / selectById / updateById / deleteById，Mapper 接口只剩一行继承。</p>
+      </div>
+      <div class="card">
+        <span class="tag biz">条件构造</span>
+        <h3 style="margin:8px 0 4px;font-size:15px">LambdaQueryWrapper</h3>
+        <p class="small muted" style="margin:0">条件写成 <code>User::getUsername</code>，字段改名时编译期就报错；<code>ne(condition, ...)</code> 还能按条件动态拼 SQL，替代 <code>&lt;if&gt;</code>。</p>
+      </div>
+      <div class="card">
+        <span class="tag biz">分页</span>
+        <h3 style="margin:8px 0 4px;font-size:15px">分页插件自动 COUNT</h3>
+        <p class="small muted" style="margin:0">Service 只传 <code>new Page&lt;&gt;(page, size)</code>，插件自动生成 COUNT 和 LIMIT，不用手算 offset。</p>
+      </div>
+      <div class="card">
+        <span class="tag biz">时间</span>
+        <h3 style="margin:8px 0 4px;font-size:15px">字段自动填充</h3>
+        <p class="small muted" style="margin:0"><code>@TableField(fill)</code> + <code>MyMetaObjectHandler</code> 统一处理 createdAt / updatedAt，Service 不再出现 <code>LocalDateTime.now()</code>。</p>
+      </div>
+      <div class="card">
+        <span class="tag biz">一致性</span>
+        <h3 style="margin:8px 0 4px;font-size:15px">重名双保险</h3>
+        <p class="small muted" style="margin:0">Service 先 <code>selectCount</code> 给出友好提示；数据库 <code>uk_username</code> 唯一索引兜底并发；<code>DuplicateKeyException</code> 再统一转 1001。</p>
+      </div>
+      <div class="card">
+        <span class="tag biz">事务</span>
+        <h3 style="margin:8px 0 4px;font-size:15px">写操作都有事务</h3>
+        <p class="small muted" style="margin:0">create / update / delete 都标了 <code>@Transactional(rollbackFor = Exception.class)</code>，异常时整体回滚。</p>
+      </div>
+    </div>
+
+    <div class="callout tip" style="margin-top:18px">
+      <span class="ic">✓</span>
+      <div><b>还有几个小细节：</b>分页和填充都是「横切」能力，不污染业务层；<code>@TableName("`user`")</code> 用反引号避开 MySQL 关键字；删除只发一条 DELETE，用受影响行数判断 404；所有参数最终仍是 JDBC 预编译，不存在 SQL 注入。</div>
+    </div>
+  </section>
+
+  <!-- ================= 10 注意点 ================= -->
+  <section id="notes">
+    <h2><span class="idx">10</span>注意点与改进建议</h2>
+    <p class="lead">以下不是「错误」，而是这个学习项目为了简单而做的取舍，真实项目里要留意。</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th style="width:190px">位置</th><th>现状</th><th>风险 / 建议</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>application.yml</code></td>
+            <td>数据库密码明文写死 <code>zljtk011203</code></td>
+            <td><span class="bad">高风险</span>：提交到 Git 就等于泄露。改用环境变量 <code>${DB_PASSWORD}</code> 或本地 profile，并把真实密码排除出版本库。</td>
+          </tr>
+          <tr>
+            <td><code>db/schema.sql</code></td>
+            <td>不会随启动自动执行</td>
+            <td><span class="warn">易踩坑</span>：新人 clone 后直接启动会报 <code>Unknown database 'demo_db'</code>。README 已说明，但可加启动自检或 Flyway/Liquibase。</td>
+          </tr>
+          <tr>
+            <td><code>UserQueryRequest</code></td>
+            <td>字段有默认值 1/10，同时又标了 <code>@NotNull</code></td>
+            <td><span class="warn">冗余</span>：默认值已保证非空；显式传 <code>?page=</code>（空串）会被绑定成 null，反而触发 <code>@NotNull</code> 返回 400。建议去掉 <code>@NotNull</code>，或去掉默认值二选一。</td>
+          </tr>
+          <tr>
+            <td><code>updateById</code></td>
+            <td>MP 默认更新策略是 <code>NOT_NULL</code>，只更新非 null 字段</td>
+            <td><span class="warn">隐式行为</span>：本项目 DTO 三个字段全必填，所以没问题；如果以后要「把某字段更新成 null」，需要 <code>@TableField(updateStrategy = FieldStrategy.IGNORED)</code> 或 <code>LambdaUpdateWrapper.set(...)</code>。</td>
+          </tr>
+          <tr>
+            <td><code>UserServiceImpl#delete</code></td>
+            <td>只发一条 <code>deleteById</code>，用受影响行数判断 404</td>
+            <td><span class="ok">已优化</span>：相比重构前的「先 select 再 delete」少一次查询，逻辑仍然安全。</td>
+          </tr>
+          <tr>
+            <td><code>GlobalExceptionHandler</code></td>
+            <td>所有异常都返回 HTTP 200</td>
+            <td><span class="muted">取舍</span>：前端处理简单，但不符合 REST 语义，监控/网关按状态码统计会失真。可保留业务 code，同时设置合适的 HTTP status。</td>
+          </tr>
+          <tr>
+            <td>并发更新</td>
+            <td>没有版本号 / 乐观锁</td>
+            <td><span class="warn">丢失更新</span>：两个人同时编辑，后提交的覆盖先提交的。MP 自带 <code>OptimisticLockerInnerInterceptor</code>，加 <code>@Version</code> 字段即可。</td>
+          </tr>
+          <tr>
+            <td>查询条件</td>
+            <td>列表只支持分页，没有按用户名/邮箱搜索</td>
+            <td><span class="muted">扩展点</span>：DTO 加 <code>keyword</code>，Wrapper 加 <code>.like(hasText, User::getUsername, keyword)</code> 即可，不用改 SQL。</td>
+          </tr>
+          <tr>
+            <td>依赖版本</td>
+            <td>锁定 MyBatis-Plus 3.5.5（分页插件内置）</td>
+            <td><span class="warn">升级坑</span>：3.5.9+ 需额外引入 <code>mybatis-plus-jsqlparser</code>，否则分页插件类缺失；升级时先看官方迁移说明。</td>
+          </tr>
+          <tr>
+            <td><code>@TableName</code></td>
+            <td>写成 <code>@TableName("`user`")</code>，带反引号</td>
+            <td><span class="muted">刻意为之</span>：<code>user</code> 是 MySQL 关键字，建表和 MP 生成 SQL 时都加反引号，避免冲突。</td>
+          </tr>
+          <tr>
+            <td>测试</td>
+            <td>没有单元测试 / 集成测试</td>
+            <td><span class="muted">建议</span>：至少给 Service 的查重、404、分页边界写测试；Mapper 可用 <code>@MybatisPlusTest</code> + H2/Testcontainers。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout info" style="margin-top:16px">
+      <span class="ic">i</span>
+      <div><b>看代码时最容易困惑的两点：</b>① Mapper 接口没有实现类，也没有 SQL——实现是 MyBatis 动态代理，SQL 由 MP 生成；② <code>insert</code> 返回的是「受影响行数」，不是 id，id 是被回填进参数对象的。</div>
+    </div>
+  </section>
+
+  <!-- ================= 11 上手 ================= -->
+  <section id="start">
+    <h2><span class="idx">11</span>上手清单</h2>
+    <p class="lead">从零把它跑起来，再按「改一个小功能」验证自己真的看懂了。</p>
+
+    <h3>启动顺序</h3>
+    <pre><code><span class="cmt"># 1. 准备数据库（只需一次）</span>
+mysql -uroot -p &lt; backend/src/main/resources/db/schema.sql
+mysql -uroot -p &lt; backend/src/main/resources/db/data.sql
+
+<span class="cmt"># 2. 改 application.yml 的 username / password 为本机值</span>
+
+<span class="cmt"># 3. 启动后端（默认 8080）</span>
+cd backend
+mvn spring-boot:run
+
+<span class="cmt"># 4. 验证</span>
+curl.exe "http://localhost:8080/api/users?page=1&amp;size=10"
+
+<span class="cmt"># 5. 前端（可选，Vite 5173 代理 /api → 8080）</span>
+cd frontend
+npm install
+npm run dev</code></pre>
+
+    <h3>用「加一个搜索功能」自测理解程度</h3>
+    <ol class="steps">
+      <li><span class="where">UserQueryRequest</span>　加字段 <code>private String keyword;</code>（不加 @NotBlank，允许为空）。</li>
+      <li><span class="where">UserServiceImpl#page</span>　把 Wrapper 换成带条件的写法，其余不动：</li>
+      <li><span class="where">UserMapper</span>　<b>一行都不用改</b>——BaseMapper 已经够用。</li>
+      <li><span class="where">Controller</span>　<b>一行都不用改</b>——查询参数会自动绑定到 DTO。</li>
+      <li><span class="where">前端</span>　加一个输入框，请求时带上 <code>keyword</code> 即可。</li>
+    </ol>
+    <pre><code>LambdaQueryWrapper&lt;User&gt; wrapper = Wrappers.&lt;User&gt;lambdaQuery()
+        .like(StringUtils.hasText(keyword), User::getUsername, keyword)
+        .orderByDesc(User::getId);
+
+Page&lt;User&gt; pageData = userMapper.selectPage(new Page&lt;&gt;(pageNum, size), wrapper);</code></pre>
+
+    <div class="callout tip">
+      <span class="ic">✓</span>
+      <div><b>判断自己是否掌握了：</b>能不看代码说出「一次新增请求经过哪些文件、每个文件做什么、Entity 在哪一步变成 VO、时间字段在哪一步被填充、异常在哪一步被转成 Result」，就说明这条数据流已经打通了。</div>
+    </div>
+
+    <h3>一分钟记忆卡</h3>
+    <div class="grid-2">
+      <div class="card">
+        <p style="margin:0;font-size:14px;line-height:2">
+          <b>Controller</b>：收参 → @Valid → 调 Service → 包 Result<br>
+          <b>Service</b>：校验 → 事务 → Wrapper/Page → 转换<br>
+          <b>Mapper</b>：extends BaseMapper，无 SQL<br>
+          <b>Entity</b>：@TableName / @TableId / @TableField<br>
+          <b>DTO/VO</b>：前端只接触这两个<br>
+          <b>分页</b>：Page + 插件，自动 COUNT + LIMIT
+        </p>
+      </div>
+      <div class="card">
+        <p style="margin:0;font-size:14px;line-height:2">
+          <b>0</b> 成功 · <b>400</b> 参数 · <b>404</b> 不存在<br>
+          <b>1001</b> 业务校验 · <b>500</b> 系统异常<br>
+          <b>HTTP 状态码恒 200</b>，看 body.code<br>
+          时间字段：<b>insertFill / updateFill</b><br>
+          查询条件：<b>LambdaQueryWrapper</b><br>
+          新增后 id：<b>@TableId(AUTO) 回填</b>
+        </p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  后端代码分析文档 · 基于 <code>E:\javaDemo\demo_code\backend</code> 源码生成
+</footer>
+
+<script>
+  // 复制代码
+  document.querySelectorAll('pre').forEach(function(pre){
+    var btn = document.createElement('button');
+    btn.className = 'copy'; btn.type = 'button'; btn.textContent = '复制';
+    btn.addEventListener('click', function(){
+      var text = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      navigator.clipboard.writeText(text).then(function(){
+        btn.textContent = '已复制'; btn.classList.add('done');
+        setTimeout(function(){ btn.textContent = '复制'; btn.classList.remove('done'); }, 1200);
+      });
+    });
+    pre.appendChild(btn);
+  });
+  // 滚动高亮
+  var links = Array.prototype.slice.call(document.querySelectorAll('#nav a'));
+  var targets = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  var obs = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      if (en.isIntersecting) {
+        var id = en.target.id;
+        links.forEach(function(a){ a.classList.toggle('active', a.getAttribute('href') === '#' + id); });
+      }
+    });
+  }, { rootMargin: '-10% 0px -75% 0px', threshold: 0 });
+  targets.forEach(function(t){ if (t) obs.observe(t); });
+</script>
+</body>
+</html>

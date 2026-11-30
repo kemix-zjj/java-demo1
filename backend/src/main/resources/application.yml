@@ -16,14 +16,19 @@ spring:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
 
-mybatis:
-  # XML 映射文件位置：resources/mapper/*.xml
-  mapper-locations: classpath:mapper/*.xml
+mybatis-plus:
+  # 不再需要 mapper-locations：BaseMapper 的 SQL 由 MP 自动生成，没有 XML 文件
   configuration:
     # 数据库列 created_at → Java 属性 createdAt，自动完成下划线转驼峰
     map-underscore-to-camel-case: true
+  global-config:
+    # 关闭启动时的 MP banner，保持日志干净
+    banner: false
+    db-config:
+      # 主键策略：数据库自增（与 schema.sql 的 AUTO_INCREMENT 对应）
+      id-type: auto
 
 logging:
   level:
-    # 打开 Mapper 包日志，控制台可以看到实际执行的 SQL、参数和返回行数
+    # 打开 Mapper 包日志，控制台可以看到 MP 实际执行的 SQL、参数和返回行数
     com.example.demo.mapper: debug

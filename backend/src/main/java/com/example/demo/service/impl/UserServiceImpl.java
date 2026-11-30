@@ -1,5 +1,7 @@
 package com.example.demo.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.demo.common.BusinessException;
 import com.example.demo.common.PageResult;
 import com.example.demo.dto.UserCreateRequest;
@@ -13,21 +15,22 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.util.Collections;
 import java.util.List;
 
 /**
- * 用户业务实现。
+ * 用户业务实现（MyBatis-Plus 版）。
  *
  * 数据流中的位置：Controller 和 Mapper 之间的「业务层」，承担四件事：
  * 1. 业务校验（用户名唯一、用户是否存在）；
- * 2. 组装时间字段、计算分页 offset；
+ * 2. 组装查询条件（LambdaQueryWrapper）和分页参数（Page）；
  * 3. Entity ↔ DTO/VO 转换，保证 Entity 不流到 Controller；
- * 4. 调用 Mapper 执行 SQL，并用 @Transactional 控制事务。
+ * 4. 调用 BaseMapper 执行 SQL，并用 @Transactional 控制事务。
  *
- * 构造器注入：类上 @RequiredArgsConstructor 会为 final 字段生成构造器，
- * 等价于手写 public UserServiceImpl(UserMapper userMapper)，不使用 @Autowired 字段注入。
+ * MyBatis-Plus 带来的变化：
+ * - 不再手写 SQL：insert / selectById / updateById / deleteById 都由 BaseMapper 提供；
+ * - 条件用 LambdaQueryWrapper 拼，字段名写成 User::getUsername，编译期就能发现笔误；
+ * - 分页只传 Page 对象，LIMIT 和 COUNT 由分页插件自动完成；
+ * - createdAt / updatedAt 由 MyMetaObjectHandler 自动填充，Service 不再出现 LocalDateTime.now()。
  */
 @Service
 @RequiredArgsConstructor
@@ -40,8 +43,8 @@ public class UserServiceImpl implements UserService {
      * 新增用户。
      *
      * 数据流：UserCreateRequest → 唯一性校验 → 组装 User 实体
-     * → userMapper.insert → UserMapper.xml 的 insert → MySQL
-     * → 自增 id 回填 → 转成 UserVO 返回。
+     * → userMapper.insert → BaseMapper 自动生成 INSERT → MySQL
+     * → 自增 id 回填 + 时间字段自动填充 → 转成 UserVO 返回。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -49,65 +52,54 @@ public class UserServiceImpl implements UserService {
         String username = request.getUsername().trim();
 
         // 业务校验：用户名唯一（数据库还有唯一索引兜底，见 GlobalExceptionHandler）
-        if (userMapper.countByUsername(username, null) > 0) {
+        if (usernameExists(username, null)) {
             throw new BusinessException(1001, "用户名已存在：" + username);
         }
 
-        // DTO → Entity，只搬运业务需要的字段
+        // DTO → Entity，只搬运业务需要的字段；时间由 MyMetaObjectHandler 填充
         User user = new User();
         user.setUsername(username);
         user.setEmail(request.getEmail().trim());
         user.setAge(request.getAge());
-        // 时间由后端生成，不信任前端传值
-        LocalDateTime now = LocalDateTime.now();
-        user.setCreatedAt(now);
-        user.setUpdatedAt(now);
 
         userMapper.insert(user);
 
-        // insert 时配置了 useGeneratedKeys，此时 user.getId() 已是数据库自增值
-        // Entity → VO，返回给前端
+        // insert 后 user.getId() 已是数据库自增值，createdAt / updatedAt 也已被填充
         return toVO(user);
     }
 
     /**
      * 分页查询。
      *
-     * 数据流：UserQueryRequest → countAll() 查总数 → 计算 offset
-     * → selectPage(offset, size) 执行 LIMIT 查询 → List<User>
-     * → 逐条转成 UserVO → 装入 PageResult → Controller 再包一层 Result。
+     * 数据流：UserQueryRequest → new Page<>(page, size)
+     * → userMapper.selectPage → 分页插件先 COUNT 再 LIMIT
+     * → Page<User> → 逐条转 UserVO → 装入 PageResult。
      *
-     * 这里刻意不用 PageHelper：两条 SQL 都写在 UserMapper.xml 里，看得一清二楚。
+     * 不需要自己算 offset，也不需要单独调 countAll：
+     * 分页插件会生成 SELECT COUNT(*) 和 LIMIT ?, ?，总数放在 page.getTotal()。
      */
     @Override
     public PageResult<UserVO> page(UserQueryRequest query) {
-        int page = query.getPage() == null ? 1 : query.getPage();
+        int pageNum = query.getPage() == null ? 1 : query.getPage();
         int size = query.getSize() == null ? 10 : query.getSize();
 
-        // 第 1 步：单独 count，得到总条数
-        long total = userMapper.countAll();
+        Page<User> pageParam = new Page<>(pageNum, size);
+        Page<User> pageData = userMapper.selectPage(
+                pageParam,
+                Wrappers.<User>lambdaQuery().orderByDesc(User::getId)
+        );
 
-        // 第 2 步：总数为 0 时没必要再查列表
-        if (total == 0) {
-            return PageResult.of(Collections.emptyList(), 0, page, size);
-        }
-
-        // 第 3 步：页码 → offset，例如 page=2、size=10 → offset=10，SQL 为 LIMIT 10, 10
-        int offset = (page - 1) * size;
-        List<User> users = userMapper.selectPage(offset, size);
-
-        // 第 4 步：Entity 列表 → VO 列表
-        List<UserVO> voList = users.stream()
+        List<UserVO> voList = pageData.getRecords().stream()
                 .map(this::toVO)
                 .toList();
 
-        return PageResult.of(voList, total, page, size);
+        return PageResult.of(voList, pageData.getTotal(), pageNum, size);
     }
 
     /**
      * 按 id 查询。
      *
-     * 数据流：id → userMapper.selectById → UserMapper.xml 的 selectById → MySQL
+     * 数据流：id → userMapper.selectById → BaseMapper 生成 SELECT ... WHERE id = ?
      * → User（可能为 null）→ 不存在则抛业务异常 → 存在则转 VO。
      */
     @Override
@@ -124,28 +116,30 @@ public class UserServiceImpl implements UserService {
      *
      * 数据流：id + UserUpdateRequest → 查旧数据确认存在 → 用户名唯一性校验（排除自己）
      * → 组装 User（只填需要更新的字段）→ userMapper.updateById
-     * → UserMapper.xml 的 updateById → MySQL → 返回行数。
+     * → BaseMapper 生成 UPDATE ... WHERE id = ? → MySQL → 返回行数。
+     *
+     * 注意：MP 默认的更新策略是「只更新非 null 字段」，
+     * 这里 username / email / age 都来自必填 DTO，效果和原来的动态 SQL 一致。
+     * updatedAt 由 MyMetaObjectHandler 在 updateFill 里补上。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, UserUpdateRequest request) {
-        User existing = userMapper.selectById(id);
-        if (existing == null) {
+        if (userMapper.selectById(id) == null) {
             throw new BusinessException(404, "用户不存在，id=" + id);
         }
 
         String username = request.getUsername().trim();
-        if (userMapper.countByUsername(username, id) > 0) {
+        if (usernameExists(username, id)) {
             throw new BusinessException(1001, "用户名已存在：" + username);
         }
 
-        // DTO → Entity：id 来自路径参数，updated_at 由后端生成
+        // DTO → Entity：id 来自路径参数，updatedAt 由自动填充处理
         User user = new User();
         user.setId(id);
         user.setUsername(username);
         user.setEmail(request.getEmail().trim());
         user.setAge(request.getAge());
-        user.setUpdatedAt(LocalDateTime.now());
 
         int rows = userMapper.updateById(user);
         if (rows == 0) {
@@ -157,20 +151,36 @@ public class UserServiceImpl implements UserService {
     /**
      * 删除用户。
      *
-     * 数据流：id → 先查一次确认存在（给出更友好的 404 提示）
-     * → userMapper.deleteById → UserMapper.xml 的 deleteById → MySQL → 返回行数。
+     * 数据流：id → userMapper.deleteById → BaseMapper 生成 DELETE ... WHERE id = ?
+     * → 返回受影响行数，0 行说明数据不存在。
+     *
+     * 不再需要先 selectById：deleteById 的返回值已经能区分「删掉了」和「本来就没有」。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        if (userMapper.selectById(id) == null) {
-            throw new BusinessException(404, "用户不存在，id=" + id);
-        }
-
         int rows = userMapper.deleteById(id);
         if (rows == 0) {
             throw new BusinessException(404, "用户不存在，id=" + id);
         }
+    }
+
+    /**
+     * 用户名唯一性校验。
+     *
+     * LambdaQueryWrapper 会生成：
+     * SELECT COUNT(*) FROM `user` WHERE username = ? [AND id <> ?]
+     * 条件里的字段用 User::getUsername 引用，改字段名时 IDE 会一起重命名。
+     *
+     * @param excludeId 更新时排除自己；新增时传 null，ne 条件自动跳过
+     */
+    private boolean usernameExists(String username, Long excludeId) {
+        Long count = userMapper.selectCount(
+                Wrappers.<User>lambdaQuery()
+                        .eq(User::getUsername, username)
+                        .ne(excludeId != null, User::getId, excludeId)
+        );
+        return count > 0;
     }
 
     /**

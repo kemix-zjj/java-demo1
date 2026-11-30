@@ -12,6 +12,8 @@ import com.example.demo.vo.UserVO;
  * 数据流中的位置：Controller 依赖这个接口（而不是实现类），
  * 实现类 UserServiceImpl 负责业务校验、事务、Entity ↔ DTO/VO 转换，并调用 UserMapper。
  * 入参出参全部是 DTO/VO，Entity 不会出现在这一层的对外签名里。
+ *
+ * 数据访问由 MyBatis-Plus 的 BaseMapper 完成，这里只定义业务语义，不关心 SQL。
  */
 public interface UserService {
 
