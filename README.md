@@ -1,5 +1,7 @@
 # 用户管理 CRUD（Vue3 + Spring Boot + MyBatis-Plus + MySQL）
 
+当前项目属于单服务（单体）架构。
+
 一个专门用来理解「前端页面 → HTTP 请求 → 后端分层 → MyBatis-Plus → MySQL → 响应 → 页面渲染」整条数据流的最小项目。
 
 - 只有一个页面：用户管理的增、删、改、查 + 分页
