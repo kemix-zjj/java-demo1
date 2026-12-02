@@ -13,7 +13,7 @@
 ## 一、目录结构
 
 ```text
-demo_code/
+Monolithic_demo/
 ├── backend/                                  # Spring Boot 3 + MyBatis-Plus
 │   ├── pom.xml
 │   └── src/main/
