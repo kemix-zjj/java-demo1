@@ -11,7 +11,7 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
-        changeOrigin: true
+        changeOrigin: true // 转发时把 HTTP 的`Host`(localhost:5173) 头改成`localhost:8080`
         // 后端接口本身就带 /api 前缀，所以这里不做 rewrite
       }
     }

@@ -23,6 +23,7 @@ const total = ref(0)          // 总条数（后端 count 查询结果）
 const page = ref(1)           // 当前页码，从 1 开始
 const size = ref(10)          // 每页条数，本页面固定 10 条
 const loading = ref(false)    // 控制「加载中」和按钮禁用
+const keyword = ref('')       // 输入框里的用户名关键字（未提交的编辑态）
 
 // ---------------- 弹窗 / 表单状态 ----------------
 const dialogVisible = ref(false)
@@ -49,14 +50,22 @@ onMounted(() => {
 
 /**
  * 加载当前页列表。
- * 触发请求：GET /api/users?page={page}&size={size}
- * 对应后端：UserController.page → UserService.page → UserMapper.countAll + selectPage
+ * 触发请求：GET /api/users?page={page}&size={size}&username={keyword}
+ * 对应后端：UserController.page → UserService.page → UserMapper.selectPage
+ *
+ * username 为空时不带这个参数，后端按「无该条件」处理，效果等于查全部。
  */
 async function loadList() {
   loading.value = true
   try {
+    const params = { page: page.value, size: size.value }
+    const name = keyword.value.trim()
+    if (name) {
+      params.username = name
+    }
+
     // request.js 已经拆过包，这里拿到的直接是 { list, total, page, size }
-    const data = await getUserList({ page: page.value, size: size.value })
+    const data = await getUserList(params)
     list.value = data.list
     total.value = data.total
   } catch (error) {
@@ -200,6 +209,23 @@ function nextPage() {
   page.value += 1
   loadList()
 }
+
+/**
+ * 搜索：把输入框内容作为 username 参数重新查询，并回到第一页。
+ * 后端需要支持 page 接口的 username 模糊查询参数。
+ */
+function handleSearch() {
+  page.value = 1
+  loadList()
+}
+
+/** 清空搜索条件，回到全部数据的第一页 */
+function resetSearch() {
+  if (!keyword.value) return
+  keyword.value = ''
+  page.value = 1
+  loadList()
+}
 </script>
 
 <template>
@@ -213,6 +239,23 @@ function nextPage() {
     </header>
 
     <section class="card">
+      <div class="toolbar">
+        <input
+          v-model="keyword"
+          class="search-input"
+          type="text"
+          maxlength="50"
+          placeholder="按用户名搜索"
+          @keyup.enter="handleSearch"
+        />
+        <button class="btn btn-primary" type="button" :disabled="loading" @click="handleSearch">
+          搜索
+        </button>
+        <button class="btn" type="button" :disabled="loading || !keyword" @click="resetSearch">
+          重置
+        </button>
+      </div>
+
       <table class="user-table">
         <thead>
           <tr>

@@ -1,5 +1,6 @@
 package com.example.demo.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.demo.common.BusinessException;
@@ -14,6 +15,7 @@ import com.example.demo.vo.UserVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 
@@ -48,6 +50,7 @@ public class UserServiceImpl implements UserService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
+    //  @Transactional 它把方法体包成一个"全做完"或"全不做"的整体，并声明遇到任何异常都要撤销。
     public UserVO create(UserCreateRequest request) {
         String username = request.getUsername().trim();
 
@@ -65,29 +68,38 @@ public class UserServiceImpl implements UserService {
         userMapper.insert(user);
 
         // insert 后 user.getId() 已是数据库自增值，createdAt / updatedAt 也已被填充
+        // Entity → VO
         return toVO(user);
     }
 
     /**
-     * 分页查询。
+     * 分页查询（支持按用户名模糊搜索）。
      *
-     * 数据流：UserQueryRequest → new Page<>(page, size)
+     * 数据流：UserQueryRequest → new Page<>(page, size) → 按需追加 like 条件
      * → userMapper.selectPage → 分页插件先 COUNT 再 LIMIT
      * → Page<User> → 逐条转 UserVO → 装入 PageResult。
      *
      * 不需要自己算 offset，也不需要单独调 countAll：
      * 分页插件会生成 SELECT COUNT(*) 和 LIMIT ?, ?，总数放在 page.getTotal()。
+     * COUNT 和查询复用同一个 Wrapper，所以 total 天然是「符合关键字」的条数。
      */
     @Override
     public PageResult<UserVO> page(UserQueryRequest query) {
         int pageNum = query.getPage() == null ? 1 : query.getPage();
         int size = query.getSize() == null ? 10 : query.getSize();
 
+        // 先把条件容器建好，再按需追加条件。
+        // like 写进 WHERE 片段、orderByDesc 写进 ORDER BY 片段，wrapper 内部是分开存的，
+        // 所以调用先后不影响最终 SQL；这里按「先过滤、后排序」书写只是为了读起来顺
+        LambdaQueryWrapper<User> wrapper = Wrappers.<User>lambdaQuery();
+        if (StringUtils.hasText(query.getUsername())) {
+            // MP 会自动拼成 username LIKE '%关键字%'，不要手写百分号
+            wrapper.like(User::getUsername, query.getUsername().trim());
+        }
+        wrapper.orderByDesc(User::getId);
+
         Page<User> pageParam = new Page<>(pageNum, size);
-        Page<User> pageData = userMapper.selectPage(
-                pageParam,
-                Wrappers.<User>lambdaQuery().orderByDesc(User::getId)
-        );
+        Page<User> pageData = userMapper.selectPage(pageParam, wrapper);
 
         List<UserVO> voList = pageData.getRecords().stream()
                 .map(this::toVO)

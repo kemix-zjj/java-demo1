@@ -110,6 +110,30 @@ p {
   background: #fef2f2;
 }
 
+/* ========== 工具栏（搜索） ========== */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.search-input {
+  width: 240px;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.search-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
 /* ========== 表格 ========== */
 .user-table {
   width: 100%;
@@ -260,6 +284,14 @@ p {
 
   .page-header {
     flex-direction: column;
+  }
+
+  .toolbar {
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    width: 100%;
   }
 
   .col-time {

@@ -3,6 +3,7 @@ package com.example.demo.dto;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
@@ -25,4 +26,8 @@ public class UserQueryRequest {
     @Min(value = 1, message = "每页条数不能小于 1")
     @Max(value = 100, message = "每页条数不能大于 100")
     private Integer size = 10;
+
+    /** 用户名模糊查询关键字；不传或为空表示不限用户名 */
+    @Size(max = 50, message = "用户名最多 50 个字符")
+    private String username;
 }
